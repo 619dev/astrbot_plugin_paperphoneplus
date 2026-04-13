@@ -2,6 +2,6 @@ plugin_type: platform
 name: astrbot_plugin_paperphoneplus
 display_name: PaperPhone Plus 适配器
 desc: PaperPhone Plus 平台适配器，使 AstrBot 能以普通用户身份接入 PaperPhone Plus 端对端加密即时通讯（Rust 后端版本）。
-version: v1.0.0
+version: v1.0.1
 author: 619dev
 repo: https://github.com/619dev/astrbot_plugin_paperphoneplus

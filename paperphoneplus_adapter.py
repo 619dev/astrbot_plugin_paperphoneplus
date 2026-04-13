@@ -101,6 +101,9 @@ class PaperPhonePlusAdapter(Platform):
         self.settings = platform_settings
 
         self.server_url = self.config.get("server_url", "").rstrip("/")
+        # Normalize: strip trailing /api if user included it in server_url
+        if self.server_url.endswith("/api"):
+            self.server_url = self.server_url[:-4]
         self.username = self.config.get("username", "")
         self.password = self.config.get("password", "")
         self.auto_register = self.config.get("auto_register", True)
@@ -130,6 +133,10 @@ class PaperPhonePlusAdapter(Platform):
         if not self.server_url:
             logger.error(
                 f"PaperPhonePlusAdapter '{self.metadata.id}': server_url 不能为空!"
+            )
+        else:
+            logger.info(
+                f"PaperPhonePlusAdapter '{self.metadata.id}': server_url={self.server_url}"
             )
         if not self.username or not self.password:
             logger.error(
@@ -162,13 +169,42 @@ class PaperPhonePlusAdapter(Platform):
         http = await self._get_http_session()
         timeout = aiohttp.ClientTimeout(total=15)
 
+        logger.debug(
+            f"PaperPhonePlusAdapter API 请求: {method} {url}"
+        )
+
         async with http.request(
             method, url, json=json_data, headers=headers, timeout=timeout
         ) as resp:
             response_text = await resp.text()
+
+            # On 405 Method Not Allowed, retry with trailing slash toggled
+            # (Axum nested routes can be sensitive to trailing slashes)
+            if resp.status == 405:
+                retry_url = url.rstrip("/") + "/" if not url.endswith("/") else url.rstrip("/")
+                logger.warning(
+                    f"PaperPhonePlusAdapter: 收到 405，尝试重试: {method} {retry_url}"
+                )
+                async with http.request(
+                    method, retry_url, json=json_data, headers=headers, timeout=timeout
+                ) as retry_resp:
+                    response_text = await retry_resp.text()
+                    if retry_resp.status >= 400:
+                        logger.error(
+                            f"PaperPhonePlusAdapter API 请求失败: {method} {retry_url} -> "
+                            f"{retry_resp.status}: {response_text[:300]}"
+                        )
+                        raise RuntimeError(
+                            f"API error {retry_resp.status}: {response_text[:200]}"
+                        )
+                    try:
+                        return json.loads(response_text)
+                    except json.JSONDecodeError:
+                        return {"_raw": response_text}
+
             if resp.status >= 400:
                 logger.error(
-                    f"PaperPhonePlusAdapter API 请求失败: {method} {path} -> "
+                    f"PaperPhonePlusAdapter API 请求失败: {method} {url} -> "
                     f"{resp.status}: {response_text[:300]}"
                 )
                 raise RuntimeError(

@@ -5,7 +5,7 @@ from astrbot.api.star import Context, Star, register
     name="astrbot_plugin_paperphoneplus",
     author="619dev",
     desc="PaperPhone Plus 平台适配器插件，使 AstrBot 能以普通用户身份接入 PaperPhone Plus 即时通讯（Rust 后端版本）。",
-    version="1.0.0",
+    version="1.0.1",
 )
 class PaperPhonePlusPluginStar(Star):
     def __init__(self, context: Context):
